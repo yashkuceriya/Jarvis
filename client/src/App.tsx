@@ -25,8 +25,8 @@ const App: React.FC = () => {
   const { vadState, updateVAD } = useVADIndicator();
   const [bargeInCount, setBargeInCount] = useState(0);
   const [memoryPanelVisible, setMemoryPanelVisible] = useState(false);
-  const [inputMode, setInputMode] = useState<InputMode>(webSpeech.supported ? 'browser-speech' : 'text');
-  const [showWelcome, setShowWelcome] = useState(true);
+  const [inputMode, setInputMode] = useState<InputMode>('text');
+  const [showWelcome, setShowWelcome] = useState(false);
   const workingCueRef = useRef<WorkingCue | null>(null);
 
   // Barge-in handler
@@ -71,6 +71,15 @@ const App: React.FC = () => {
     }
   }, [ws.memoryFacts]);
 
+  // Start speech recognition
+  const startSpeechRecognition = useCallback(() => {
+    webSpeech.start((text, isFinal) => {
+      if (isFinal && text.trim()) {
+        ws.sendTextInput(text.trim());
+      }
+    });
+  }, [webSpeech, ws]);
+
   // Auto-connect on page load
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -90,14 +99,17 @@ const App: React.FC = () => {
     prevConnected.current = ws.connected;
   }, [ws.connected, inputMode, startSpeechRecognition]);
 
-  // Start speech recognition
-  const startSpeechRecognition = useCallback(() => {
-    webSpeech.start((text, isFinal) => {
-      if (isFinal && text.trim()) {
-        ws.sendTextInput(text.trim());
+  // Pause speech recognition while Jarvis is speaking (prevents feedback loop)
+  useEffect(() => {
+    if (inputMode !== 'browser-speech') return;
+    if (ws.state === 'SPEAKING' || ws.state === 'PROCESSING') {
+      webSpeech.stop();
+    } else if (ws.state === 'LISTENING_PASSIVE' || ws.state === 'LISTENING_ACTIVE') {
+      if (!webSpeech.listening && ws.connected) {
+        startSpeechRecognition();
       }
-    });
-  }, [webSpeech, ws]);
+    }
+  }, [ws.state, ws.connected, inputMode, webSpeech, startSpeechRecognition]);
 
   // Handle orb click
   const handleOrbClick = useCallback(async () => {
@@ -218,7 +230,7 @@ const App: React.FC = () => {
 
         <TranscriptPane messages={ws.transcript} state={ws.state} />
 
-        {inputMode === 'text' && ws.connected && (
+        {ws.connected && (
           <TextInput
             onSubmit={handleTextSubmit}
             disabled={isProcessing}

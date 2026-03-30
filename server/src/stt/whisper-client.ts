@@ -18,8 +18,9 @@ export class WhisperSTT extends EventEmitter {
   private transcribeTimer: ReturnType<typeof setInterval> | null = null;
   private processing = false;
 
-  // Buffer ~1.5s of audio before transcribing (24kHz, 16-bit = 48000 bytes/sec)
-  private readonly BUFFER_THRESHOLD = 72000; // 1.5 seconds
+  // Buffer ~3s of audio before transcribing (24kHz, 16-bit = 48000 bytes/sec)
+  private readonly BUFFER_THRESHOLD = 144000; // 3 seconds
+  private readonly MIN_AUDIO_BYTES = 9600; // 0.2 seconds minimum
   // Also transcribe on a timer to catch trailing audio
   private readonly FLUSH_INTERVAL_MS = 2000;
 
@@ -66,11 +67,18 @@ export class WhisperSTT extends EventEmitter {
 
   private async transcribeBuffer(): Promise<void> {
     if (this.audioBuffer.length === 0 || this.processing) return;
-    this.processing = true;
 
     const pcmData = Buffer.concat(this.audioBuffer);
     this.audioBuffer = [];
     this.bufferBytes = 0;
+
+    // Skip if audio is too short for Whisper
+    if (pcmData.length < this.MIN_AUDIO_BYTES) {
+      log.debug({ bytes: pcmData.length }, 'Audio too short, skipping');
+      return;
+    }
+
+    this.processing = true;
 
     try {
       // Convert raw PCM to WAV for Whisper API

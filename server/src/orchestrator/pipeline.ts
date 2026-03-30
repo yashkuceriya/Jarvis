@@ -39,7 +39,7 @@ let localTTSAvailable: boolean | null = null;
 async function checkLocalTTS(): Promise<boolean> {
   if (localTTSAvailable !== null) return localTTSAvailable;
   try {
-    const url = process.env.LOCAL_TTS_URL || 'http://127.0.0.1:5555';
+    const url = process.env.LOCAL_TTS_URL || 'http://127.0.0.1:5757';
     const res = await fetch(`${url}/health`, { signal: AbortSignal.timeout(2000) });
     localTTSAvailable = res.ok;
   } catch {
@@ -73,10 +73,15 @@ export class Pipeline extends EventEmitter {
     this.useMockTTS = !hasTTS();
     this.useMockLLM = !hasLLM();
 
+    // Check local TTS eagerly on startup
+    checkLocalTTS().then(available => {
+      log.info({ localTTS: available }, 'Local TTS check');
+    });
+
     const status = [
       this.useMockLLM ? 'mock-LLM' : 'Claude',
       this.useMockSTT ? 'mock-STT' : 'Whisper',
-      this.useMockTTS ? 'mock-TTS' : 'ElevenLabs',
+      this.useMockTTS ? 'mock-TTS' : 'local-TTS/ElevenLabs',
     ];
     log.info({ services: status.join(', ') }, 'Pipeline initialized');
 

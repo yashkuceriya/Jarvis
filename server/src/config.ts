@@ -4,7 +4,7 @@ import dotenv from 'dotenv';
 dotenv.config();
 
 const configSchema = z.object({
-  port: z.coerce.number().default(3001),
+  port: z.coerce.number().default(3131),
   nodeEnv: z.enum(['development', 'production', 'test']).default('development'),
   logLevel: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).default('debug'),
 

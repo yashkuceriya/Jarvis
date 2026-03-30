@@ -85,6 +85,36 @@ class GitHubClient {
     );
   }
 
+  async listUserRepos(username: string, perPage = 20) {
+    const result = await this.octokit.repos.listForUser({ username, per_page: perPage, sort: 'updated' });
+    return { data: result.data, fromCache: false, fetchedAt: new Date().toISOString() };
+  }
+
+  async listAuthenticatedUserRepos(perPage = 20) {
+    const result = await this.octokit.repos.listForAuthenticatedUser({ per_page: perPage, sort: 'updated' });
+    return { data: result.data, fromCache: false, fetchedAt: new Date().toISOString() };
+  }
+
+  async listCommits(owner: string, repo: string, perPage = 10) {
+    const result = await this.octokit.repos.listCommits({ owner, repo, per_page: perPage });
+    return { data: result.data, fromCache: false, fetchedAt: new Date().toISOString() };
+  }
+
+  async createIssue(owner: string, repo: string, title: string, body?: string, labels?: string[]) {
+    const result = await this.octokit.issues.create({ owner, repo, title, body, labels });
+    return result.data;
+  }
+
+  async listBranches(owner: string, repo: string) {
+    const result = await this.octokit.repos.listBranches({ owner, repo, per_page: 30 });
+    return { data: result.data, fromCache: false, fetchedAt: new Date().toISOString() };
+  }
+
+  async listWorkflowRuns(owner: string, repo: string) {
+    const result = await this.octokit.actions.listWorkflowRunsForRepo({ owner, repo, per_page: 10 });
+    return { data: result.data.workflow_runs, fromCache: false, fetchedAt: new Date().toISOString() };
+  }
+
   async searchCode(query: string) {
     const result = await this.octokit.search.code({ q: query, per_page: 10 });
     return result.data;

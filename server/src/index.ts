@@ -9,6 +9,7 @@ import { githubTools } from './tools/github/github-tool.js';
 import { githubDryRunPR } from './tools/github/pr-builder.js';
 import { dataTools } from './tools/data-api/data-tool.js';
 import { memoryTools } from './tools/memory/memory-tool.js';
+import { utilityTools } from './tools/utility/utility-tools.js';
 import { pool } from './db/connection.js';
 
 const log = createChildLogger('server');
@@ -18,10 +19,11 @@ for (const tool of githubTools) toolRegistry.register(tool);
 toolRegistry.register(githubDryRunPR);
 for (const tool of dataTools) toolRegistry.register(tool);
 for (const tool of memoryTools) toolRegistry.register(tool);
+for (const tool of utilityTools) toolRegistry.register(tool);
 log.info({ tools: toolRegistry.listTools() }, 'Tools registered');
 
 // --- Allowed Origins ---
-const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || 'http://localhost:5173,http://localhost:3001').split(',').map(s => s.trim());
+const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || 'http://localhost:5173,http://localhost:4173,http://localhost:3131').split(',').map(s => s.trim());
 
 // --- HTTP Server ---
 const server = createServer(async (req, res) => {

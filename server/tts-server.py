@@ -17,7 +17,7 @@ import json
 import threading
 import edge_tts
 
-PORT = 5555
+PORT = 5757
 DEFAULT_VOICE = "en-US-GuyNeural"
 
 class TTSHandler(BaseHTTPRequestHandler):

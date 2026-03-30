@@ -3,7 +3,7 @@ import { createChildLogger } from '../observability/logger.js';
 
 const log = createChildLogger('local-tts');
 
-const LOCAL_TTS_URL = process.env.LOCAL_TTS_URL || 'http://127.0.0.1:5555';
+const LOCAL_TTS_URL = process.env.LOCAL_TTS_URL || 'http://127.0.0.1:5757';
 const VOICE = process.env.LOCAL_TTS_VOICE || 'en-US-GuyNeural';
 const CHUNK_SIZE = 4800; // 100ms of 24kHz 16-bit mono
 

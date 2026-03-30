@@ -46,7 +46,7 @@ interface UseWebSocketReturn {
   onAudioChunk: React.MutableRefObject<((audio: ArrayBuffer, header: AudioFrameHeader) => void) | null>;
 }
 
-const WS_URL = import.meta.env.VITE_WS_URL || `ws://${window.location.hostname}:3001/ws`;
+const WS_URL = import.meta.env.VITE_WS_URL || `ws://${window.location.hostname}:3131/ws`;
 
 // RTT smoothing factor (EWMA alpha)
 const RTT_ALPHA = 0.2;

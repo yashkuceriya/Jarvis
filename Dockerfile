@@ -36,8 +36,8 @@ COPY server/package.json server/
 COPY shared/package.json shared/
 COPY package.json ./
 
-EXPOSE 3001
+EXPOSE 3131
 HEALTHCHECK --interval=30s --timeout=5s --retries=3 \
-  CMD wget -q --spider http://localhost:3001/live || exit 1
+  CMD wget -q --spider http://localhost:3131/live || exit 1
 
 CMD ["node", "server/dist/index.js"]
