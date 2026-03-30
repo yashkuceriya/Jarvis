@@ -1,0 +1,75 @@
+# Progress
+
+## Completed
+- [x] Project scaffolding (monorepo, tsconfig, docker-compose, .env)
+- [x] Shared WebSocket protocol with binary frame encoding
+- [x] Server entry point with HTTP + WebSocket
+- [x] 6-state orchestrator state machine with 18 transitions
+- [x] Session management with conversation history
+- [x] Barge-in handler with TTS cancel + LLM abort + context preservation
+- [x] Pipeline orchestrator wiring STT → LLM → TTS
+- [x] Deepgram streaming STT client with interim results + UtteranceEnd
+- [x] Dual-signal endpointing tracker with metrics
+- [x] Claude streaming client with tool use support
+- [x] ReAct agent loop (tool-runner.ts) with max 10 iterations
+- [x] System prompt: natural Jarvis personality (no markdown, contractions, concise)
+- [x] Truth guard: evidence tracking, grounding validation, preference enforcement
+- [x] ElevenLabs WebSocket TTS with sentence-boundary chunking
+- [x] Sentence-boundary text chunker (min 10 chars)
+- [x] Mock STT/LLM/TTS for demo mode without API keys
+- [x] Tool registry with 12 tools (GitHub 7, Data API 2, Memory 3)
+- [x] GitHub ETag caching for conditional requests
+- [x] Data API cache with 3-minute freshness + formatted timestamps
+- [x] Dry Run PR mode
+- [x] PostgreSQL conversation store (immutable audit log)
+- [x] pgvector semantic memory (1536-dim embeddings, cosine search)
+- [x] Preference policy layer (priority-ordered rules)
+- [x] Post-session summarization via Claude Haiku
+- [x] DB migrations (5 tables: sessions, messages, tool_traces, semantic_memory, preferences)
+- [x] Redis cache for Data API + GitHub ETags
+- [x] REST API (9 endpoints: health, status, sessions, memory, preferences, metrics)
+- [x] Prometheus metrics (18 custom: latency, audio, tools, grounding, sessions)
+- [x] Pino structured logging (JSON prod, pretty dev)
+- [x] React client with premium glassmorphism UI
+- [x] VoiceOrb with 4 animated states
+- [x] AudioWorklet capture with AGC, clipping detection, noise floor, peak tracking
+- [x] Spectral analyzer (64-band FFT, 60fps canvas)
+- [x] Audio frame protocol (12-byte header: version, codec, sampleRate, seqNum, timestamp)
+- [x] Adaptive jitter buffer (EWMA, sequence tracking, underrun/overrun)
+- [x] Audio Health Panel (10+ live metrics)
+- [x] PlaybackManager with gap-free scheduling
+- [x] Working cue (OscillatorNode, 800ms delay)
+- [x] Text input mode with command autocomplete popup
+- [x] Browser Speech API (zero-config STT fallback)
+- [x] Welcome overlay with capability showcase
+- [x] Settings panel with API key status
+- [x] Error boundary
+- [x] Auto-reconnect with exponential backoff
+- [x] Network RTT measurement (WebSocket ping/pong, EWMA)
+- [x] 10-stage latency tracking with P50/P95 percentiles
+- [x] Commands: /help, /verify, /clear, /tools, /status, /demo
+- [x] Verification mode (confidence + citations + caveats)
+- [x] Grounded-answer rate tracking (Prometheus counters)
+- [x] 86 unit tests (state machine, text chunker, transcript buffer, protocol)
+- [x] DB integration tests
+- [x] Production: Dockerfile, docker-compose.production.yml
+- [x] Production: Graceful shutdown (SIGTERM/SIGINT, drain, 15s timeout)
+- [x] Production: CORS allowlist, WebSocket origin validation
+- [x] Production: Liveness + readiness probes (/live, /ready)
+- [x] Production: Uncaught exception handlers
+- [x] README.md with full documentation
+
+## Not Started (Optional/Future)
+- [ ] Wake word detection (openWakeWord ONNX integration)
+- [ ] Code understanding / repo semantic indexing
+- [ ] Multimodal image input
+- [ ] CI/CD pipeline (GitHub Actions)
+- [ ] Rate limiting middleware
+- [ ] API authentication (JWT/API keys for REST endpoints)
+
+## Stats
+- 88 source files
+- ~9,200 lines of TypeScript
+- 86 unit tests passing
+- 0 compile errors
+- 33/42 PRD requirements DONE, 6 PARTIAL, 3 MISSING (all optional)
