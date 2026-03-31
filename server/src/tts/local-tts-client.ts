@@ -8,55 +8,58 @@ const VOICE = process.env.LOCAL_TTS_VOICE || 'en-US-GuyNeural';
 const CHUNK_SIZE = 4800; // 100ms of 24kHz 16-bit mono
 
 /**
- * Local TTS client that calls our Python edge-tts server.
- * Streams PCM chunks to match ElevenLabs client interface.
+ * Local TTS client — sends each sentence to edge-tts independently
+ * so audio starts playing as soon as the first sentence is ready.
  */
 export class LocalTTSClient extends EventEmitter {
   private connected = false;
   private doneFired = false;
-  private pendingText = '';
-  private generating = false;
   private aborted = false;
+  private queue: string[] = [];
+  private processing = false;
+  private flushed = false;
 
   async connect(): Promise<void> {
     this.connected = true;
     this.doneFired = false;
     this.aborted = false;
+    this.flushed = false;
+    this.queue = [];
 
-    // Health check
     try {
       const res = await fetch(`${LOCAL_TTS_URL}/health`);
       if (!res.ok) throw new Error(`Health check failed: ${res.status}`);
       log.info('Local TTS connected (edge-tts)');
     } catch (err: any) {
-      log.warn({ err: err.message }, 'Local TTS server not available — will retry on send');
+      log.warn({ err: err.message }, 'Local TTS server not available');
     }
   }
 
   sendText(text: string): void {
     if (!this.connected || this.aborted) return;
-    this.pendingText += text;
-
-    if (!this.generating) {
-      this.tryGenerate();
-    }
+    // Each call from text-chunker is already a sentence — queue it immediately
+    this.queue.push(text);
+    this.processQueue();
   }
 
   flush(): void {
     if (!this.connected || this.aborted) return;
-    if (this.pendingText.trim() && !this.generating) {
-      this.tryGenerate();
-    } else if (!this.generating) {
+    this.flushed = true;
+    if (!this.processing && this.queue.length === 0) {
       this.emitDone();
     }
   }
 
-  private async tryGenerate(): Promise<void> {
-    if (this.generating || !this.pendingText.trim()) return;
-    this.generating = true;
+  private async processQueue(): Promise<void> {
+    if (this.processing || this.aborted) return;
 
-    const text = this.pendingText;
-    this.pendingText = '';
+    const text = this.queue.shift();
+    if (!text) {
+      if (this.flushed) this.emitDone();
+      return;
+    }
+
+    this.processing = true;
 
     try {
       const res = await fetch(`${LOCAL_TTS_URL}/synthesize`, {
@@ -65,37 +68,27 @@ export class LocalTTSClient extends EventEmitter {
         body: JSON.stringify({ text, voice: VOICE }),
       });
 
-      if (!res.ok) {
-        throw new Error(`TTS request failed: ${res.status}`);
-      }
+      if (!res.ok) throw new Error(`TTS failed: ${res.status}`);
 
       const arrayBuffer = await res.arrayBuffer();
       const pcm = Buffer.from(arrayBuffer);
 
       if (this.aborted) return;
 
-      log.info({ textLen: text.length, audioBytes: pcm.length }, 'Local TTS generated');
+      log.info({ textLen: text.length, audioBytes: pcm.length }, 'TTS sentence ready');
 
-      // Stream in chunks to match ElevenLabs behavior
       for (let offset = 0; offset < pcm.length; offset += CHUNK_SIZE) {
         if (this.aborted) return;
-        const chunk = pcm.subarray(offset, Math.min(offset + CHUNK_SIZE, pcm.length));
-        this.emit('audio', chunk);
+        this.emit('audio', pcm.subarray(offset, Math.min(offset + CHUNK_SIZE, pcm.length)));
       }
-
     } catch (err: any) {
       log.error({ err: err.message }, 'Local TTS error');
-      this.emit('error', err);
     } finally {
-      this.generating = false;
+      this.processing = false;
     }
 
-    // If more text arrived while generating, process it
-    if (this.pendingText.trim() && !this.aborted) {
-      this.tryGenerate();
-    } else if (!this.aborted) {
-      this.emitDone();
-    }
+    // Process next sentence
+    if (!this.aborted) this.processQueue();
   }
 
   private emitDone() {
@@ -108,7 +101,7 @@ export class LocalTTSClient extends EventEmitter {
   cancel(): void {
     this.aborted = true;
     this.connected = false;
-    this.pendingText = '';
+    this.queue = [];
   }
 
   close(): void {
