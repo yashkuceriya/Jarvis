@@ -7,16 +7,16 @@ A production-grade, real-time voice assistant engineered for frontier-audio-grad
 ```
 Browser (React + Vite)              Server (Node.js + TypeScript)
 ┌─────────────────────────┐         ┌──────────────────────────────────┐
-│  AudioWorklet (mic)      │──PCM──▸│  Deepgram STT (streaming)        │
-│  Web Speech API (backup) │        │  Claude LLM (tool use + ReAct)   │
-│  Playback Manager        │◂─PCM──│  ElevenLabs TTS (WebSocket)      │
+│  AudioWorklet (mic)      │──PCM──▸│  Whisper STT / Browser Speech     │
+│  Web Speech API (primary)│        │  Claude LLM (tool use + ReAct)   │
+│  Playback Manager        │◂─PCM──│  Local TTS (edge-tts) / 11Labs   │
 │  VoiceOrb + Premium UI   │◂─JSON─│  6-State Machine (orchestrator)  │
-│  Audio Health Panel      │        │  12 Tools (GitHub, Data, Memory) │
+│  Audio Health Panel      │        │  24 Tools (GitHub, Util, Memory) │
 │  Barge-In Detection      │──JSON─▸│  PostgreSQL + pgvector + Redis   │
 └─────────────────────────┘         └──────────────────────────────────┘
 ```
 
-**Pipeline**: Speech End → Deepgram STT → Claude (with tools) → ElevenLabs TTS → Audio Playback
+**Pipeline**: Text/Speech → Whisper STT or Browser Speech API → Claude (with tools) → Local TTS (edge-tts) → Audio Playback
 
 **Measured latency**: LLM TTFT ~1.3s, TTS first chunk ~0.6s, E2E ~2-5s depending on tool calls.
 
@@ -69,13 +69,15 @@ Each stage measured with millisecond precision. P50/P95 percentiles computed ove
 
 ```bash
 # 1. Install
-git clone <repo> && cd Jarvis
+git clone https://github.com/yashkuceriya/Jarvis.git && cd Jarvis
 npm install
+pip3 install edge-tts    # Local TTS (free, no API key)
+brew install ffmpeg      # Audio format conversion
 
 # 2. Configure
 cp .env.example .env
-# Add your API keys: ANTHROPIC_API_KEY, ELEVENLABS_API_KEY
-# Optional: GITHUB_TOKEN, OPENAI_API_KEY, DEEPGRAM_API_KEY
+# Required: ANTHROPIC_API_KEY
+# Recommended: OPENAI_API_KEY, GITHUB_TOKEN
 
 # 3. Start infrastructure
 docker compose up -d    # PostgreSQL (pgvector) + Redis
@@ -83,11 +85,13 @@ docker compose up -d    # PostgreSQL (pgvector) + Redis
 # 4. Run migrations
 npx knex migrate:latest --knexfile knexfile.ts
 
-# 5. Launch
-npm run dev             # Server on :3001, Client on :5173
+# 5. Launch (3 services)
+python3 server/tts-server.py &          # Local TTS on :5757
+npx tsx server/src/index.ts &           # Server on :3131
+cd client && npx vite --port 4173 &     # Client on :4173
 ```
 
-Open **http://localhost:5173** — auto-connects, type in the text box or switch to Speech mode.
+Open **http://localhost:4173** — auto-connects, type in the text box or switch to Voice mode.
 
 ## SLO-Driven Design
 
@@ -109,15 +113,21 @@ IDLE ──▸ LISTENING_PASSIVE ──▸ LISTENING_ACTIVE ──▸ PROCESSING
 
 6 states, 18 valid transitions. Working cue auto-fires at 800ms in PROCESSING. Barge-in as first-class state transition with context preservation.
 
-## Tools (12 registered)
+## Tools (24 registered)
 
 | Tool | Description |
 |------|-------------|
 | `github_get_repo` | Repository metadata, stars, language |
+| `github_list_repos` | List user's repositories |
 | `github_list_issues` | List/filter issues by state, labels |
 | `github_get_issue` | Issue details + comments |
+| `github_create_issue` | Create a new GitHub issue |
 | `github_list_prs` | List pull requests by state |
 | `github_get_pr` | PR details + diff stats + reviews |
+| `github_list_commits` | Recent commit history |
+| `github_list_branches` | List repository branches |
+| `github_list_workflow_runs` | CI/CD pipeline status (GitHub Actions) |
+| `github_get_file` | Read file contents from a repository |
 | `github_search_code` | Search code across repositories |
 | `github_dry_run_pr` | Preview PR proposal without pushing |
 | `data_query` | Query external data API with freshness tracking |
@@ -125,6 +135,10 @@ IDLE ──▸ LISTENING_PASSIVE ──▸ LISTENING_ACTIVE ──▸ PROCESSING
 | `memory_recall` | Semantic search across stored memories |
 | `memory_what_do_you_remember` | List all facts/preferences about user |
 | `memory_store_fact` | Persist a fact or preference |
+| `get_current_time` | Current date/time with timezone support |
+| `calculate` | Evaluate math expressions |
+| `web_fetch` | Fetch any URL or API endpoint |
+| `set_reminder` | Set a timed reminder |
 
 Tools execute via a **ReAct agent loop** — Claude autonomously decides which tools to call, processes results, and may chain multiple tool calls before responding.
 
@@ -145,8 +159,8 @@ Type `/` in the text input to see available commands:
 | Mode | How | API Key |
 |------|-----|---------|
 | **Text** | Type in input box | None |
-| **Speech** | Browser-native SpeechRecognition (Chrome/Edge/Safari) | None |
-| **Deepgram** | Streaming STT with endpointing + UtteranceEnd | `DEEPGRAM_API_KEY` |
+| **Voice** | Browser-native SpeechRecognition (Chrome/Edge/Safari) | None |
+| **Whisper** | OpenAI Whisper server-side STT | `OPENAI_API_KEY` |
 
 The system auto-detects available API keys and uses real services when configured, mock implementations otherwise. Each service (STT, LLM, TTS) can independently be real or mock.
 
@@ -212,9 +226,9 @@ npx tsx scripts/test-latency.ts # End-to-end latency measurement
 ├── shared/protocol.ts          # WebSocket message types (single source of truth)
 ├── server/src/
 │   ├── orchestrator/           # State machine, pipeline, barge-in, session
-│   ├── stt/                    # Deepgram streaming + mock
+│   ├── stt/                    # Whisper STT, browser speech, mock
 │   ├── llm/                    # Claude streaming, ReAct loop, truth guard
-│   ├── tts/                    # ElevenLabs WebSocket + mock
+│   ├── tts/                    # Local TTS (edge-tts), ElevenLabs, mock
 │   ├── tools/                  # Tool registry, GitHub, Data API, Memory, Commands
 │   ├── memory/                 # Conversation store, semantic memory, embeddings
 │   ├── api/                    # REST endpoints
@@ -227,7 +241,7 @@ npx tsx scripts/test-latency.ts # End-to-end latency measurement
 └── scripts/                    # Dev, DB test, latency test, seed preferences
 ```
 
-86 source files, ~8,100 lines of TypeScript.
+92 source files, ~9,500 lines of TypeScript + Python.
 
 ## Key Design Decisions
 
@@ -245,7 +259,6 @@ See `.env.example` for the complete list. Required for full functionality:
 | Variable | Required | Description |
 |----------|----------|-------------|
 | `ANTHROPIC_API_KEY` | Yes | Claude API for LLM |
-| `ELEVENLABS_API_KEY` | Recommended | Text-to-speech |
-| `DEEPGRAM_API_KEY` | Optional | Streaming STT (browser Speech API works without) |
-| `GITHUB_TOKEN` | Optional | GitHub tool access |
-| `OPENAI_API_KEY` | Optional | Embeddings for semantic memory |
+| `OPENAI_API_KEY` | Recommended | Whisper STT + embeddings for semantic memory |
+| `GITHUB_TOKEN` | Recommended | GitHub tool access (repos, issues, PRs, etc.) |
+| `ELEVENLABS_API_KEY` | Optional | ElevenLabs TTS (fallback if local TTS unavailable) |
